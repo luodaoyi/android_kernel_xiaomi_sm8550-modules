@@ -1147,7 +1147,12 @@ static void wma_set_dtim_period(tp_wma_handle wma,
 	}
 	wma_debug("set dtim_period %d", dtim_params->dtim_period);
 	iface->dtimPeriod = dtim_params->dtim_period;
-
+	if (dtim_params->dtim_period &&
+	    QDF_IS_STATUS_ERROR(wma_vdev_set_param(wma->wmi_handle,
+						   dtim_params->session_id,
+						   WMI_VDEV_PARAM_DTIM_PERIOD,
+						   dtim_params->dtim_period)))
+		wma_err("failed to set WMI_VDEV_PARAM_DTIM_PERIOD");
 }
 
 static inline bool wma_is_tx_chainmask_valid(int value,
