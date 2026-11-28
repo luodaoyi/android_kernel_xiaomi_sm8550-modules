@@ -641,8 +641,13 @@ struct pe_session *pe_create_session(struct mac_context *mac,
 		lim_get_peer_idxpool_size(numSta, bssType)))
 		goto free_session_attrs;
 
-	if (eSIR_INFRASTRUCTURE_MODE == bssType)
+	if (eSIR_INFRASTRUCTURE_MODE == bssType) {
+#ifdef WLAN_FEATURE_11AX
+		session_ptr->he_sta_obsspd =
+			mac->mlme_cfg->he_caps.he_sta_obsspd;
+#endif
 		lim_ft_open(mac, &mac->lim.gpSession[i]);
+	}
 
 	if (eSIR_MONITOR_MODE == bssType)
 		lim_ft_open(mac, &mac->lim.gpSession[i]);
