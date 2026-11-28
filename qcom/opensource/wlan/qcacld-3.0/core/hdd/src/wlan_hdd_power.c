@@ -2812,6 +2812,35 @@ int wlan_hdd_cfg80211_suspend_wlan(struct wiphy *wiphy,
 	return errno;
 }
 
+static void hdd_send_dhcp_hint(struct hdd_adapter *adapter, bool start)
+{
+	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
+	struct wlan_objmgr_vdev *vdev;
+	const uint8_t *addr;
+	QDF_STATUS status;
+
+	vdev = hdd_objmgr_get_vdev_by_user(adapter, WLAN_OSIF_POWER_ID);
+	if (!vdev) {
+		hdd_err("No vdev for DHCP hint on vdev %u", adapter->vdev_id);
+		return;
+	}
+
+	/* WMA resolves the interface by its MLME address. */
+	addr = wlan_vdev_mlme_get_macaddr(vdev);
+	if (start)
+		status = sme_dhcp_start_ind(hdd_ctx->mac_handle,
+					    adapter->device_mode, addr,
+					    adapter->vdev_id);
+	else
+		status = sme_dhcp_stop_ind(hdd_ctx->mac_handle,
+					   adapter->device_mode, addr,
+					   adapter->vdev_id);
+	hdd_objmgr_put_vdev_by_user(vdev, WLAN_OSIF_POWER_ID);
+	if (QDF_IS_STATUS_ERROR(status))
+		hdd_err("DHCP hint failed for vdev %u: %d",
+			adapter->vdev_id, status);
+}
+
 /**
  * hdd_stop_dhcp_ind() - API to stop DHCP sequence
  * @adapter: Adapter on which DHCP needs to be stopped
@@ -2826,9 +2855,7 @@ static void hdd_stop_dhcp_ind(struct hdd_adapter *adapter)
 	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 
 	hdd_debug("DHCP stop indicated through power save");
-	sme_dhcp_stop_ind(hdd_ctx->mac_handle, adapter->device_mode,
-			  adapter->dev->dev_addr,
-			  adapter->vdev_id);
+	hdd_send_dhcp_hint(adapter, false);
 	hdd_allow_suspend(WIFI_POWER_EVENT_WAKELOCK_DHCP);
 	qdf_runtime_pm_allow_suspend(&hdd_ctx->runtime_context.connect);
 }
@@ -2850,9 +2877,7 @@ static void hdd_start_dhcp_ind(struct hdd_adapter *adapter)
 	qdf_runtime_pm_prevent_suspend(&hdd_ctx->runtime_context.connect);
 	hdd_prevent_suspend_timeout(HDD_WAKELOCK_TIMEOUT_CONNECT,
 				    WIFI_POWER_EVENT_WAKELOCK_DHCP);
-	sme_dhcp_start_ind(hdd_ctx->mac_handle, adapter->device_mode,
-			   adapter->dev->dev_addr,
-			   adapter->vdev_id);
+	hdd_send_dhcp_hint(adapter, true);
 }
 
 static int wlan_hdd_set_ps(struct wlan_objmgr_psoc *psoc,
