@@ -368,22 +368,19 @@ void DP_PRINT_STATS(const char *fmt, ...)
 
 	va_start(val, fmt);
 	QDF_VTRACE(QDF_MODULE_ID_DP, QDF_TRACE_LEVEL_INFO_HIGH, (char *)fmt, val);
+	va_end(val);
 	/* writing to the buffer */
 	if (soc->sysfs_config && soc->sysfs_config->printing_mode == PRINTING_MODE_ENABLED) {
 		if (soc->sysfs_config->process_id == qdf_get_current_pid()) {
+			qdf_spinlock_acquire(&soc->sysfs_config->sysfs_write_user_buffer);
 			curr_len = soc->sysfs_config->curr_buffer_length;
 			max_len = soc->sysfs_config->max_buffer_length;
-			if ((max_len - curr_len) <= 1)
-				return;
-
-			qdf_spinlock_acquire(&soc->sysfs_config->sysfs_write_user_buffer);
-			if (soc->sysfs_config->buf) {
+			if (soc->sysfs_config->buf && curr_len + 1 < max_len) {
+				va_start(val, fmt);
 				buf_written = vscnprintf(soc->sysfs_config->buf + curr_len,
 							 max_len - curr_len, fmt, val);
+				va_end(val);
 				curr_len += buf_written;
-				if ((max_len - curr_len) <= 1)
-					return;
-
 				buf_written += scnprintf(soc->sysfs_config->buf + curr_len,
 							 max_len - curr_len, "\n");
 				soc->sysfs_config->curr_buffer_length +=  buf_written;
@@ -391,7 +388,6 @@ void DP_PRINT_STATS(const char *fmt, ...)
 			qdf_spinlock_release(&soc->sysfs_config->sysfs_write_user_buffer);
 		}
 	}
-	va_end(val);
 }
 #endif /* WLAN_SYSFS_DP_STATS */
 /*
