@@ -1856,7 +1856,7 @@ typedef void (*data_stall_detect_cb)(struct data_stall_event_info *);
  * @CDP_TXRX_STATS_16: HTT SFM info stats
  * @CDP_TXRX_STATS_17: HTT Pdev tx mu mimo sched info
  * @CDP_TXRX_STATS_18: HTT Peer list details
- * @CDP_TXRX_STATS_19: Reserved
+ * @CDP_TXRX_STATS_19: HTT Pdev CCA stats
  * @CDP_TXRX_STATS_20: Reset Host stats
  * @CDP_TXRX_STATS_21: Host Rx rate stats
  * @CDP_TXRX_STATS_22: Host Tx rate stats
