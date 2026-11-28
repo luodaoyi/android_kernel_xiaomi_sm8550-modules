@@ -6,6 +6,7 @@ on:
     branches: [lineage-24.0]
     paths:
       - '.github/workflows/fuxi-wlan.yml'
+      - '.github/fuxi-abi/**'
       - 'qcom/opensource/wlan/**'
 
 permissions:
@@ -54,23 +55,30 @@ jobs:
           grep -F '15071444' "$RUNNER_TEMP/compiler.txt"
           echo "$PWD/clang-r596125/bin" >> "$GITHUB_PATH"
 
-      - name: Build kernel and symbol versions
+      - name: Prepare the nightly kernel headers and export tables
         run: |
           export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
+          abi="$GITHUB_WORKSPACE/sm8550-modules/.github/fuxi-abi"
           mkdir -p "$OUT_DIR"
           cd sm8550
-          make O="$OUT_DIR" gki_defconfig vendor/kalama_GKI.config vendor/fuxi_GKI.config
-          make O="$OUT_DIR" -j"$(nproc)" Image modules > "$RUNNER_TEMP/kernel.log" 2>&1 || { tail -100 "$RUNNER_TEMP/kernel.log"; exit 1; }
+          xz -dc "$abi/kernel.config.xz" > "$OUT_DIR/.config"
+          make O="$OUT_DIR" olddefconfig
+          make O="$OUT_DIR" -j"$(nproc)" modules_prepare
           test "$(cat "$OUT_DIR/include/config/kernel.release")" = "$EXPECTED_RELEASE"
-          test -s "$OUT_DIR/Module.symvers"
+          platform="$OUT_DIR/../sm8550-modules/qcom/opensource/wlan/platform"
+          mkdir -p "$platform"
+          xz -dc "$abi/Module.symvers.xz" > "$RUNNER_TEMP/nightly.symvers"
+          awk -F '\t' '$3 == "vmlinux"' "$RUNNER_TEMP/nightly.symvers" > "$OUT_DIR/Module.symvers"
+          awk -F '\t' '$3 != "vmlinux"' "$RUNNER_TEMP/nightly.symvers" > "$platform/Module.symvers"
+          xz -dc "$abi/vmlinux.btf.xz" > "$RUNNER_TEMP/kernel.btf"
+          llvm-objcopy -I binary -O elf64-littleaarch64 --rename-section .data=.BTF,alloc,readonly,contents "$RUNNER_TEMP/kernel.btf" "$OUT_DIR/vmlinux"
 
-      - name: Build WLAN dependencies and kiwi_v2
+      - name: Build and verify kiwi_v2
         run: |
           export KERNEL_SRC="$GITHUB_WORKSPACE/sm8550"
           export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
-          for module in qcom/opensource/securemsm-kernel qcom/opensource/wlan/platform qcom/opensource/wlan/qcacld-3.0/.kiwi_v2; do
-            make -C "sm8550-modules/$module" -j"$(nproc)" M="../sm8550-modules/$module" KERNEL_SRC="$KERNEL_SRC" O="$OUT_DIR" OUT_DIR="$OUT_DIR"
-          done
+          module=qcom/opensource/wlan/qcacld-3.0/.kiwi_v2
+          make -C "sm8550-modules/$module" -j"$(nproc)" M="../sm8550-modules/$module" KERNEL_SRC="$KERNEL_SRC" O="$OUT_DIR" OUT_DIR="$OUT_DIR"
           mkdir artifact
           mapfile -t modules < <(find out/sm8550-modules -type f -name qca_cld3_kiwi_v2.ko)
           test "${#modules[@]}" -eq 1
@@ -79,8 +87,11 @@ jobs:
           llvm-strip --strip-debug qca_cld3_kiwi_v2.ko
           modinfo qca_cld3_kiwi_v2.ko | tee module-info.txt
           test "$(modinfo -F vermagic qca_cld3_kiwi_v2.ko | cut -d' ' -f1)" = "$EXPECTED_RELEASE"
-          modprobe --show-modversions ./qca_cld3_kiwi_v2.ko | sort -k2 > symbol-versions.txt
-          test -s symbol-versions.txt
+          export LC_ALL=C
+          modprobe --show-modversions ./qca_cld3_kiwi_v2.ko | awk '{print tolower($1),$2}' | sort > symbol-versions.txt
+          awk '{print $1,$2}' "$RUNNER_TEMP/nightly.symvers" | sort | diff -u - symbol-versions.txt
+          llvm-readelf -S qca_cld3_kiwi_v2.ko | grep -F ' .BTF '
+          cp "$OUT_DIR/.config" kernel.config
           cp "$RUNNER_TEMP/compiler.txt" .
           printf '%s\n' "$GITHUB_SHA" > module-source.txt
           sha256sum qca_cld3_kiwi_v2.ko > SHA256SUMS
