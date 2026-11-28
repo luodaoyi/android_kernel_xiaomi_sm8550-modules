@@ -2816,7 +2816,7 @@ static void hdd_send_dhcp_hint(struct hdd_adapter *adapter, bool start)
 {
 	struct hdd_context *hdd_ctx = WLAN_HDD_GET_CTX(adapter);
 	struct wlan_objmgr_vdev *vdev;
-	const uint8_t *addr;
+	uint8_t addr[QDF_MAC_ADDR_SIZE];
 	QDF_STATUS status;
 
 	vdev = hdd_objmgr_get_vdev_by_user(adapter, WLAN_OSIF_POWER_ID);
@@ -2826,7 +2826,11 @@ static void hdd_send_dhcp_hint(struct hdd_adapter *adapter, bool start)
 	}
 
 	/* WMA resolves the interface by its MLME address. */
-	addr = wlan_vdev_mlme_get_macaddr(vdev);
+	wlan_vdev_obj_lock(vdev);
+	qdf_mem_copy(addr, wlan_vdev_mlme_get_macaddr(vdev), sizeof(addr));
+	wlan_vdev_obj_unlock(vdev);
+	hdd_objmgr_put_vdev_by_user(vdev, WLAN_OSIF_POWER_ID);
+
 	if (start)
 		status = sme_dhcp_start_ind(hdd_ctx->mac_handle,
 					    adapter->device_mode, addr,
@@ -2835,7 +2839,6 @@ static void hdd_send_dhcp_hint(struct hdd_adapter *adapter, bool start)
 		status = sme_dhcp_stop_ind(hdd_ctx->mac_handle,
 					   adapter->device_mode, addr,
 					   adapter->vdev_id);
-	hdd_objmgr_put_vdev_by_user(vdev, WLAN_OSIF_POWER_ID);
 	if (QDF_IS_STATUS_ERROR(status))
 		hdd_err("DHCP hint failed for vdev %u: %d",
 			adapter->vdev_id, status);
