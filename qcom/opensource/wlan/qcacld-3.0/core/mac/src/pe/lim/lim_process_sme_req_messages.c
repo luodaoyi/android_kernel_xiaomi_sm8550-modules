@@ -5475,7 +5475,7 @@ void lim_parse_tpe_ie(struct mac_context *mac, struct pe_session *session,
 	uint8_t psd_index = 0, non_psd_index = 0;
 	uint8_t bw_num;
 	uint16_t bw_val, ch_width;
-	qdf_freq_t curr_op_freq, curr_freq;
+	qdf_freq_t curr_op_freq, curr_freq, center_freq;
 	enum reg_6g_client_type client_mobility_type;
 	struct ch_params ch_params = {0};
 	tDot11fIEtransmit_power_env single_tpe;
@@ -5579,13 +5579,16 @@ void lim_parse_tpe_ie(struct mac_context *mac, struct pe_session *session,
 							curr_op_freq, 0,
 							&ch_params,
 							REG_CURRENT_PWR_MODE);
+			/* For 160 MHz, segment 0 is only the primary 80 MHz. */
+			center_freq = ch_params.mhz_freq_seg0;
+			if (ch_params.ch_width == CH_WIDTH_160MHZ &&
+			    ch_params.mhz_freq_seg1)
+				center_freq = ch_params.mhz_freq_seg1;
 			if (vdev_mlme->reg_tpc_obj.tpe[i] !=
 			    single_tpe.tx_power[i] ||
-			    vdev_mlme->reg_tpc_obj.frequency[i] !=
-			    ch_params.mhz_freq_seg0)
+			    vdev_mlme->reg_tpc_obj.frequency[i] != center_freq)
 				*has_tpe_updated = true;
-			vdev_mlme->reg_tpc_obj.frequency[i] =
-							ch_params.mhz_freq_seg0;
+			vdev_mlme->reg_tpc_obj.frequency[i] = center_freq;
 			vdev_mlme->reg_tpc_obj.tpe[i] = single_tpe.tx_power[i];
 			if (ch_params.ch_width != CH_WIDTH_INVALID)
 				ch_params.ch_width =
