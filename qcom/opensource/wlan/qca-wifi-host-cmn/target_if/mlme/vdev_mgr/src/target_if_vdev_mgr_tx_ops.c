@@ -26,6 +26,7 @@
 #include <wlan_objmgr_vdev_obj.h>
 #include <wmi_unified_api.h>
 #include <wmi_unified_param.h>
+#include <wmi.h>
 #include <init_deinit_lmac.h>
 #include <target_if_vdev_mgr_tx_ops.h>
 #include <target_if_vdev_mgr_rx_ops.h>
@@ -755,6 +756,36 @@ static QDF_STATUS target_if_vdev_mgr_down_send(
 	return status;
 }
 
+static void target_if_vdev_mgr_diag_ocl_off(struct wmi_unified *wmi,
+					   uint32_t vdev_id)
+{
+	wmi_set_ocl_cmd_fixed_param *cmd;
+	wmi_buf_t buf;
+	QDF_STATUS status;
+
+	buf = wmi_buf_alloc(wmi, sizeof(*cmd));
+	if (!buf) {
+		mlme_err("HE160 OCL diagnostic allocation failed for vdev %u",
+			 vdev_id);
+		return;
+	}
+
+	cmd = (wmi_set_ocl_cmd_fixed_param *)wmi_buf_data(buf);
+	WMITLV_SET_HDR(&cmd->tlv_header,
+		       WMITLV_TAG_STRUC_wmi_set_ocl_cmd_fixed_param,
+		       WMITLV_GET_STRUCT_TLVLEN(wmi_set_ocl_cmd_fixed_param));
+	cmd->vdev_id = vdev_id;
+	cmd->en_dis_chain = 0;
+
+	status = wmi_unified_cmd_send(wmi, buf, sizeof(*cmd),
+				     WMI_SET_OCL_CMDID);
+	if (QDF_IS_STATUS_ERROR(status))
+		wmi_buf_free(buf);
+
+	mlme_info("HE160 OCL diagnostic after vdev up: vdev %u status %d",
+		  vdev_id, status);
+}
+
 static QDF_STATUS target_if_vdev_mgr_up_send(
 					struct wlan_objmgr_vdev *vdev,
 					struct vdev_up_params *param)
@@ -763,6 +794,7 @@ static QDF_STATUS target_if_vdev_mgr_up_send(
 	struct wmi_unified *wmi_handle;
 	uint8_t bssid[QDF_MAC_ADDR_SIZE];
 	struct wlan_objmgr_psoc *psoc;
+	struct wlan_channel *channel;
 
 	if (!vdev || !param) {
 		mlme_err("Invalid input");
@@ -783,6 +815,14 @@ static QDF_STATUS target_if_vdev_mgr_up_send(
 	ucfg_wlan_vdev_mgr_get_param_bssid(vdev, bssid);
 
 	status = wmi_unified_vdev_up_send(wmi_handle, bssid, param);
+	channel = wlan_vdev_mlme_get_des_chan(vdev);
+	/* Firmware can re-enable OCL while handling VDEV_UP. */
+	if (!QDF_IS_STATUS_ERROR(status) && channel &&
+	    wlan_vdev_mlme_get_opmode(vdev) == QDF_STA_MODE &&
+	    channel->ch_phymode == WLAN_PHYMODE_11AXA_HE160 &&
+	    channel->ch_freq == 5280)
+		target_if_vdev_mgr_diag_ocl_off(wmi_handle, param->vdev_id);
+
 	target_if_wake_lock_timeout_release(psoc, START_WAKELOCK);
 
 	return status;
