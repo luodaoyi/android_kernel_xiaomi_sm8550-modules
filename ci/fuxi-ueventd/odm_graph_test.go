@@ -23,6 +23,10 @@ func TestFuxiOdmUeventdGraph(t *testing.T) {
 	fixtures := android.GroupFixturePreparers(
 		android.PrepareForIntegrationTestWithAndroid,
 		android.PrepareForTestWithNamespace,
+		android.FixtureModifyConfig(android.SetKatiEnabledForTests),
+		android.FixtureModifyProductVariables(func(vars android.FixtureProductVariables) {
+			vars.NamespacesToExport = []string{strings.TrimSuffix(common, "/"), strings.TrimSuffix(fuxi, "/")}
+		}),
 		PrepareForTestWithPrebuiltEtc,
 		genrule.PrepareForTestWithGenRuleBuildComponents,
 		android.FixtureMergeMockFs(android.MockFS{
@@ -62,6 +66,10 @@ func TestFuxiOdmUeventdGraph(t *testing.T) {
 			installer := result.ModuleForTests(t, "ueventd-odm.rc", variants[0]).Module().(*PrebuiltEtc)
 			android.AssertPathRelativeToTopEquals(t, "ODM install directory", "out/target/product/test_device/odm/etc", installer.installDirPaths[0])
 			android.AssertStringEquals(t, "ODM filename", "ueventd.rc", installer.outputFilePaths[0].Base())
+			installs := android.GetInstallFiles(result.TestContext.OtherModuleProviderAdaptor(), installer).KatiInstalls
+			if len(installs) != 1 || !strings.HasSuffix(installs.BuiltInstalled(), "/odm/etc/ueventd.rc") {
+				t.Fatalf("expected one Kati install rule for /odm/etc/ueventd.rc, got %q", installs.BuiltInstalled())
+			}
 		})
 	}
 }
