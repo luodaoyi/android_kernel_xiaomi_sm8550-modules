@@ -1,6 +1,7 @@
 0x4411a445 __cfi_slowpath_diag EXPORT_SYMBOL
 0x837b7b09 __dynamic_pr_debug EXPORT_SYMBOL
 0xc2c193d2 __stack_chk_fail EXPORT_SYMBOL
+0xdf7a4c69 __ubsan_handle_cfi_check_fail_abort EXPORT_SYMBOL
 0x92997ed8 _printk EXPORT_SYMBOL
 0x467a1371 bus_find_device EXPORT_SYMBOL_GPL
 0x24f929e0 device_match_name EXPORT_SYMBOL_GPL
