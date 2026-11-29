@@ -74,6 +74,7 @@ jobs:
           llvm-objcopy -I binary -O elf64-littleaarch64 --rename-section .data=.BTF,alloc,readonly,contents "$RUNNER_TEMP/kernel.btf" "$OUT_DIR/vmlinux"
 
       - name: Build and verify kiwi_v2
+        if: github.ref_name != 'fuxi-he160-cold-load-ci'
         run: |
           export KERNEL_SRC="$GITHUB_WORKSPACE/sm8550"
           export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
@@ -97,6 +98,7 @@ jobs:
           sha256sum qca_cld3_kiwi_v2.ko > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'fuxi-he160-cold-load-ci'
         with:
           name: fuxi-wlan-${{ github.sha }}
           path: artifact/
@@ -123,20 +125,20 @@ jobs:
             KBUILD_EXTRA_SYMBOLS="$RUNNER_TEMP/cnss2-providers.symvers" modules
           build_dir="$GITHUB_WORKSPACE/out/sm8550-modules/qcom/opensource/wlan/platform/cnss2"
           mkdir artifact-cnss2
-          cp "$build_dir/cnss2.ko" artifact-cnss2/
+          cp "$build_dir/cnss2_he160.ko" artifact-cnss2/
           cd artifact-cnss2
-          llvm-strip --strip-debug cnss2.ko
-          test "$(modinfo -F vermagic cnss2.ko | cut -d' ' -f1)" = "$EXPECTED_RELEASE"
+          llvm-strip --strip-debug cnss2_he160.ko
+          test "$(modinfo -F vermagic cnss2_he160.ko | cut -d' ' -f1)" = "$EXPECTED_RELEASE"
           export LC_ALL=C
-          modprobe --show-modversions ./cnss2.ko | awk '{print tolower($1),$2}' | sort > import-versions.txt
+          modprobe --show-modversions ./cnss2_he160.ko | awk '{print tolower($1),$2}' | sort > import-versions.txt
           awk -F '\t' '$3 != "cnss2" {print $1,$2}' "$RUNNER_TEMP/cnss2.symvers" | sort | diff -u - import-versions.txt
           awk -F '\t' '{print $1,$2,$4,$5}' "$build_dir/Module.symvers" | sort > export-versions.txt
           awk -F '\t' '$3 == "cnss2" {print $1,$2,$4,$5}' "$RUNNER_TEMP/cnss2.symvers" | sort | diff -u - export-versions.txt
-          llvm-readelf -S cnss2.ko | grep -F ' .BTF '
+          llvm-readelf -S cnss2_he160.ko | grep -F ' .BTF '
           cp "$OUT_DIR/.config" kernel.config
           cp "$RUNNER_TEMP/compiler.txt" .
           printf '%s\n' "$GITHUB_SHA" > module-source.txt
-          sha256sum cnss2.ko > SHA256SUMS
+          sha256sum cnss2_he160.ko > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:
