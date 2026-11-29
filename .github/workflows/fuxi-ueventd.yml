@@ -20,7 +20,8 @@ jobs:
         shell: bash
         env:
           NDK_VERSION: 29.0.14206865
-          DEVICE_TREE_COMMIT: 52ec148dc786dcd4dfd36fe2a0ca6950cbd53821
+          DEVICE_TREE: adce3532de8eec27b07edd85091cb6d0372db21a
+          COMMON_COMMIT: f9a8fe87c9334c6ca2df588aa3f1e7f25f71d8d1
         run: |
           set -euo pipefail
           ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
@@ -31,6 +32,11 @@ jobs:
           src=ci/fuxi-ueventd/fuxi_wifi_bdf.c
           echo "497de61c7ad822942ccf4df6de8aefe1011e5e17f84af63ff20d3584aa61a7aa  $src" | sha256sum -c
           mkdir artifact
+          curl --fail --silent --show-error --location \
+            "https://raw.githubusercontent.com/LineageOS/android_device_xiaomi_sm8550-common/$COMMON_COMMIT/init/ueventd-odm.rc" \
+            -o ueventd-odm.stock.rc
+          echo 'f24ff9dacd6df32f8a2cbac59e377113d0b17002351cfb9bd5f7989c5e9a59a4  ueventd-odm.stock.rc' | sha256sum -c
+          cat ueventd-odm.stock.rc ci/fuxi-ueventd/ueventd.fuxi.rc > artifact/ueventd.rc
           "$toolchain/aarch64-linux-android35-clang" \
             -O2 -Wall -Wextra -Werror -Wl,--build-id=sha1 \
             "$src" -o artifact/fuxi_wifi_bdf
@@ -39,9 +45,9 @@ jobs:
           "$toolchain/llvm-readelf" -l -d -n artifact/fuxi_wifi_bdf | tee artifact/elf.txt
           grep -F '/system/bin/linker64' artifact/elf.txt
           grep -F 'Shared library: [libc.so]' artifact/elf.txt
-          printf 'Device tree commit: %s\nNDK: %s\nCI commit: %s\n' \
-            "$DEVICE_TREE_COMMIT" "$NDK_VERSION" "$GITHUB_SHA" > artifact/build.txt
-          (cd artifact && sha256sum fuxi_wifi_bdf > SHA256SUMS)
+          printf 'Device tree: %s\nNDK: %s\nCI commit: %s\n' \
+            "$DEVICE_TREE" "$NDK_VERSION" "$GITHUB_SHA" > artifact/build.txt
+          (cd artifact && sha256sum fuxi_wifi_bdf ueventd.rc > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fuxi-ueventd-arm64

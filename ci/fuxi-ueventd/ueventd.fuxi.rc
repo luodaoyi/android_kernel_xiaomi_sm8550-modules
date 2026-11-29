@@ -1,0 +1,1 @@
+external_firmware_handler /devices/platform/soc/b0000000.qcom,cnss-qca-converged/firmware/kiwi!bdwlan.elf system system /vendor/bin/fuxi_wifi_bdf
