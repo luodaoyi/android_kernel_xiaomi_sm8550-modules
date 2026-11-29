@@ -1,0 +1,49 @@
+name: Build fuxi ueventd selector
+
+on:
+  push:
+    branches: [ci/fuxi-ueventd]
+    paths:
+      - .github/workflows/fuxi-ueventd.yml
+      - ci/fuxi-ueventd/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build the ARM64 Android selector
+        shell: bash
+        env:
+          NDK_VERSION: 29.0.14206865
+          DEVICE_TREE_COMMIT: 52ec148dc786dcd4dfd36fe2a0ca6950cbd53821
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/$NDK_VERSION"
+          if [[ ! -f "$ndk/source.properties" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION"
+          fi
+          toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          src=ci/fuxi-ueventd/fuxi_wifi_bdf.c
+          echo "497de61c7ad822942ccf4df6de8aefe1011e5e17f84af63ff20d3584aa61a7aa  $src" | sha256sum -c
+          mkdir artifact
+          "$toolchain/aarch64-linux-android35-clang" \
+            -O2 -Wall -Wextra -Werror -Wl,--build-id=sha1 \
+            "$src" -o artifact/fuxi_wifi_bdf
+          "$toolchain/llvm-strip" --strip-unneeded artifact/fuxi_wifi_bdf
+          file artifact/fuxi_wifi_bdf | grep -F 'ARM aarch64'
+          "$toolchain/llvm-readelf" -l -d -n artifact/fuxi_wifi_bdf | tee artifact/elf.txt
+          grep -F '/system/bin/linker64' artifact/elf.txt
+          grep -F 'Shared library: [libc.so]' artifact/elf.txt
+          printf 'Device tree commit: %s\nNDK: %s\nCI commit: %s\n' \
+            "$DEVICE_TREE_COMMIT" "$NDK_VERSION" "$GITHUB_SHA" > artifact/build.txt
+          (cd artifact && sha256sum fuxi_wifi_bdf > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fuxi-ueventd-arm64
+          path: artifact/
+          if-no-files-found: error
