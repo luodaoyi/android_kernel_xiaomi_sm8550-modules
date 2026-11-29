@@ -21,10 +21,8 @@ func TestFuxiOdmUeventdGraph(t *testing.T) {
 		return data
 	}
 	fixtures := android.GroupFixturePreparers(
-		android.PrepareForTestWithArchMutator,
+		android.PrepareForIntegrationTestWithAndroid,
 		android.PrepareForTestWithNamespace,
-		android.PrepareForTestWithVisibility,
-		android.PrepareForTestWithFilegroup,
 		PrepareForTestWithPrebuiltEtc,
 		genrule.PrepareForTestWithGenRuleBuildComponents,
 		android.FixtureMergeMockFs(android.MockFS{
