@@ -22,6 +22,7 @@ func TestFuxiOdmUeventdGraph(t *testing.T) {
 	}
 	fixtures := android.GroupFixturePreparers(
 		android.PrepareForTestWithArchMutator,
+		android.PrepareForTestWithNamespace,
 		android.PrepareForTestWithVisibility,
 		android.PrepareForTestWithFilegroup,
 		PrepareForTestWithPrebuiltEtc,
