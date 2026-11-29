@@ -143,3 +143,28 @@ jobs:
           name: fuxi-cnss2-${{ github.sha }}
           path: artifact-cnss2/
           if-no-files-found: error
+
+      - name: Build the runtime CNSS reprobe helper
+        run: |
+          out="$GITHUB_WORKSPACE/out/kernel"
+          helper="$GITHUB_WORKSPACE/sm8550-modules/.github/fuxi-cnss-test"
+          awk 'BEGIN {OFS="\t"} {print $1,$2,"vmlinux",$3,""}' \
+            "$helper/expected-crcs" > "$out/Module.symvers"
+          make -C sm8550 O="$out" M="$helper" -j"$(nproc)" modules
+          mkdir artifact-cnss-test
+          cp "$helper/fuxi_cnss_reprobe.ko" artifact-cnss-test/
+          cd artifact-cnss-test
+          llvm-strip --strip-debug fuxi_cnss_reprobe.ko
+          test "$(modinfo -F vermagic fuxi_cnss_reprobe.ko | cut -d' ' -f1)" = "$EXPECTED_RELEASE"
+          modprobe --show-modversions ./fuxi_cnss_reprobe.ko | sort > import-versions.txt
+          test -s import-versions.txt
+          awk 'NR==FNR {expected[$2]=tolower($1); next} expected[$2]!=tolower($1) {print "CRC mismatch:", $0; failed=1} END {exit failed}' \
+            "$helper/expected-crcs" import-versions.txt
+          llvm-readelf -S fuxi_cnss_reprobe.ko | grep -F ' .BTF '
+          sha256sum fuxi_cnss_reprobe.ko > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-cnss-test-${{ github.sha }}
+          path: artifact-cnss-test/
+          if-no-files-found: error

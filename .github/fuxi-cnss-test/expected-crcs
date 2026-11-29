@@ -1,0 +1,15 @@
+0x4411a445 __cfi_slowpath_diag EXPORT_SYMBOL
+0x837b7b09 __dynamic_pr_debug EXPORT_SYMBOL
+0xc2c193d2 __stack_chk_fail EXPORT_SYMBOL
+0x92997ed8 _printk EXPORT_SYMBOL
+0x467a1371 bus_find_device EXPORT_SYMBOL_GPL
+0x24f929e0 device_match_name EXPORT_SYMBOL_GPL
+0x0222dd63 module_layout EXPORT_SYMBOL
+0xd5977bfb mutex_lock EXPORT_SYMBOL
+0xed55cabd mutex_unlock EXPORT_SYMBOL
+0xb953c4ef of_device_is_compatible EXPORT_SYMBOL
+0x160c9308 of_find_node_opts_by_path EXPORT_SYMBOL
+0x87326190 of_property_read_string EXPORT_SYMBOL
+0x648ffea5 platform_bus_type EXPORT_SYMBOL_GPL
+0x313a6dce put_device EXPORT_SYMBOL_GPL
+0xe2d5255a strcmp EXPORT_SYMBOL
