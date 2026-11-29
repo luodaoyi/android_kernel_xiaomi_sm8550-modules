@@ -1,0 +1,16 @@
+genrule {
+    name: "sm8550_odm_ueventd_config",
+    srcs: ["ueventd-odm.rc"] + select(soong_config_variable("xiaomi_sm8550", "odm_ueventd_fragment"), {
+        any @ fragment: [fragment],
+        default: [],
+    }),
+    out: ["ueventd.rc"],
+    cmd: "cat $(in) > $(out)",
+}
+
+prebuilt_etc {
+    name: "ueventd-odm.rc",
+    filename: "ueventd.rc",
+    src: ":sm8550_odm_ueventd_config",
+    device_specific: true,
+}

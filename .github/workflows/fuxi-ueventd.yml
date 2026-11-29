@@ -20,7 +20,8 @@ jobs:
         shell: bash
         env:
           NDK_VERSION: 29.0.14206865
-          DEVICE_TREE: adce3532de8eec27b07edd85091cb6d0372db21a
+          DEVICE_TREE: 772965a32f97a8fc2d6d8cfeeacd9bee227f1a63
+          COMMON_TREE: 1c2bc0cfc36d938dcf6375b4aa384814e4c0cc2f
           COMMON_COMMIT: f9a8fe87c9334c6ca2df588aa3f1e7f25f71d8d1
         run: |
           set -euo pipefail
@@ -45,9 +46,12 @@ jobs:
           "$toolchain/llvm-readelf" -l -d -n artifact/fuxi_wifi_bdf | tee artifact/elf.txt
           grep -F '/system/bin/linker64' artifact/elf.txt
           grep -F 'Shared library: [libc.so]' artifact/elf.txt
-          printf 'Device tree: %s\nNDK: %s\nCI commit: %s\n' \
-            "$DEVICE_TREE" "$NDK_VERSION" "$GITHUB_SHA" > artifact/build.txt
+          printf 'Device tree: %s\nCommon tree: %s\nNDK: %s\nCI commit: %s\n' \
+            "$DEVICE_TREE" "$COMMON_TREE" "$NDK_VERSION" "$GITHUB_SHA" > artifact/build.txt
           (cd artifact && sha256sum fuxi_wifi_bdf ueventd.rc > SHA256SUMS)
+      - name: Verify the ODM install graph in LineageOS Soong
+        shell: bash
+        run: bash ci/fuxi-ueventd/check-soong.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fuxi-ueventd-arm64

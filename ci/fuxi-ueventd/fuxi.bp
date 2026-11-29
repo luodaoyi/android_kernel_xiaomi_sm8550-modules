@@ -1,0 +1,8 @@
+soong_namespace {
+}
+
+filegroup {
+    name: "fuxi_ueventd_fragment",
+    srcs: ["init/ueventd.fuxi.rc"],
+    visibility: ["//device/xiaomi/sm8550-common/init:__pkg__"],
+}
