@@ -1439,6 +1439,34 @@ static inline void wma_set_mlo_capability(tp_wma_handle wma,
 }
 #endif
 
+static void wma_diag_disable_ocl(wmi_unified_t wmi, uint32_t vdev_id)
+{
+	wmi_set_ocl_cmd_fixed_param *cmd;
+	wmi_buf_t buf;
+	QDF_STATUS status;
+
+	buf = wmi_buf_alloc(wmi, sizeof(*cmd));
+	if (!buf) {
+		wma_err("HE160 OCL diagnostic allocation failed for vdev %u",
+			vdev_id);
+		return;
+	}
+
+	cmd = (wmi_set_ocl_cmd_fixed_param *)wmi_buf_data(buf);
+	WMITLV_SET_HDR(&cmd->tlv_header,
+		       WMITLV_TAG_STRUC_wmi_set_ocl_cmd_fixed_param,
+		       WMITLV_GET_STRUCT_TLVLEN(wmi_set_ocl_cmd_fixed_param));
+	cmd->vdev_id = vdev_id;
+	cmd->en_dis_chain = 0;
+
+	status = wmi_unified_cmd_send(wmi, buf, sizeof(*cmd),
+				     WMI_SET_OCL_CMDID);
+	if (QDF_IS_STATUS_ERROR(status))
+		wmi_buf_free(buf);
+
+	wma_info("HE160 OCL diagnostic vdev %u status %d", vdev_id, status);
+}
+
 /**
  * wmi_unified_send_peer_assoc() - send peer assoc command to fw
  * @wma: wma handle
@@ -1825,7 +1853,10 @@ QDF_STATUS wma_send_peer_assoc(tp_wma_handle wma,
 					 cmd);
 	if (QDF_IS_STATUS_ERROR(status))
 		wma_alert("Failed to send peer assoc command status = %d",
-			 status);
+			  status);
+	else if (wlan_vdev_mlme_get_opmode(intr->vdev) == QDF_STA_MODE &&
+		 phymode == WLAN_PHYMODE_11AXA_HE160 && des_chan->ch_freq == 5280)
+		wma_diag_disable_ocl(wma->wmi_handle, params->smesessionId);
 	qdf_mem_free(cmd);
 
 	return status;
