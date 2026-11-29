@@ -37,26 +37,24 @@ func TestFuxiOdmUeventdGraph(t *testing.T) {
 	)
 	for _, device := range []string{"default", "fuxi"} {
 		t.Run(device, func(t *testing.T) {
-			want := []string{"ueventd-odm.rc"}
 			config := fixtures
 			if device == "fuxi" {
 				module := strings.TrimSpace(string(read("fuxi-fragment-module.txt")))
-				config = config.Extend(android.FixtureModifyProductVariables(func(vars android.FixtureProductVariables) {
+				config = android.GroupFixturePreparers(config, android.FixtureModifyProductVariables(func(vars android.FixtureProductVariables) {
 					vars.VendorVars = map[string]map[string]string{
 						"xiaomi_sm8550": {"odm_ueventd_fragment": module},
 					}
 				}))
-				want = append(want, "ueventd.fuxi.rc")
 			}
 			result := config.RunTest(t)
-			generator := result.ModuleForTests(t, "sm8550_odm_ueventd_config", "").Rule("generator")
-			var names []string
-			for _, input := range generator.Implicits {
-				if strings.HasSuffix(input.Base(), ".rc") {
-					names = append(names, input.Base())
-				}
+			generator := result.ModuleForTests(t, "sm8550_odm_ueventd_config", "")
+			manifest := android.RuleBuilderSboxProtoForTests(t, result.TestContext, generator.Output("genrule.sbox.textproto"))
+			command := manifest.Commands[0].GetCommand()
+			stock := strings.Index(command, "ueventd-odm.rc")
+			fragment := strings.Index(command, "ueventd.fuxi.rc")
+			if stock < 0 || (device == "fuxi" && fragment <= stock) || (device == "default" && fragment >= 0) {
+				t.Fatalf("unexpected ODM generation command: %s", command)
 			}
-			android.AssertDeepEquals(t, "ordered ODM configuration inputs", want, names)
 
 			variants := result.ModuleVariantsForTests("ueventd-odm.rc")
 			if len(variants) != 1 {
