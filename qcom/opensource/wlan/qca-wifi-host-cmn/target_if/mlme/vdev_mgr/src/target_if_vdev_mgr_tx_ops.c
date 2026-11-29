@@ -763,6 +763,7 @@ static QDF_STATUS target_if_vdev_mgr_up_send(
 	struct wmi_unified *wmi_handle;
 	uint8_t bssid[QDF_MAC_ADDR_SIZE];
 	struct wlan_objmgr_psoc *psoc;
+	struct wlan_channel *channel;
 
 	if (!vdev || !param) {
 		mlme_err("Invalid input");
@@ -783,6 +784,23 @@ static QDF_STATUS target_if_vdev_mgr_up_send(
 	ucfg_wlan_vdev_mgr_get_param_bssid(vdev, bssid);
 
 	status = wmi_unified_vdev_up_send(wmi_handle, bssid, param);
+	channel = wlan_vdev_mlme_get_des_chan(vdev);
+	if (!QDF_IS_STATUS_ERROR(status) && channel &&
+	    wlan_vdev_mlme_get_opmode(vdev) == QDF_STA_MODE &&
+	    channel->ch_phymode == WLAN_PHYMODE_11AXA_HE160 &&
+	    channel->ch_freq == 5280) {
+		struct vdev_set_params ba_mode = {
+			.vdev_id = param->vdev_id,
+			.param_id = wmi_vdev_param_set_ba_mode,
+			.param_value = 1, /* WAL_BA_ADDBA_MODE_MANUAL */
+		};
+		QDF_STATUS ba_status;
+
+		ba_status = wmi_unified_vdev_set_param_send(wmi_handle, &ba_mode);
+		mlme_info("HE160 manual BA diagnostic: vdev %u status %d",
+			  param->vdev_id, ba_status);
+	}
+
 	target_if_wake_lock_timeout_release(psoc, START_WAKELOCK);
 
 	return status;
