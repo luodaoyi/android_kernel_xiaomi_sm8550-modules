@@ -101,3 +101,39 @@ jobs:
           name: fuxi-wlan-${{ github.sha }}
           path: artifact/
           if-no-files-found: error
+
+      - name: Build and verify the CNSS board data selector
+        run: |
+          export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
+          platform="$GITHUB_WORKSPACE/sm8550-modules/qcom/opensource/wlan/platform"
+          abi="$GITHUB_WORKSPACE/sm8550-modules/.github/fuxi-abi"
+          xz -dc "$abi/Module.cnss2.symvers.xz" > "$RUNNER_TEMP/cnss2.symvers"
+          awk -F '\t' '$3 == "vmlinux"' "$RUNNER_TEMP/cnss2.symvers" > "$OUT_DIR/Module.symvers"
+          awk -F '\t' '$3 != "vmlinux" && $3 != "cnss2"' "$RUNNER_TEMP/cnss2.symvers" > "$RUNNER_TEMP/cnss2-providers.symvers"
+          make -C sm8550 O="$OUT_DIR" M="../sm8550-modules/qcom/opensource/wlan/platform/cnss2" -j"$(nproc)" \
+            WLAN_PLATFORM_ROOT="$platform" CONFIG_CNSS2=m CONFIG_CNSS_OUT_OF_TREE=y \
+            CONFIG_CNSS2_QMI=y CONFIG_CNSS_HW_SECURE_DISABLE=y \
+            KCFLAGS="-DCONFIG_CNSS_OUT_OF_TREE -DCONFIG_CNSS2_QMI -DCONFIG_CNSS_HW_SECURE_DISABLE -DCONFIG_CNSS_PLAT_IPC_QMI_SVC -DCONFIG_WCNSS_MEM_PRE_ALLOC -DCONFIG_MHI_BUF_LEN=0x8000" \
+            KBUILD_EXTRA_SYMBOLS="$RUNNER_TEMP/cnss2-providers.symvers" modules
+          build_dir="$GITHUB_WORKSPACE/out/sm8550-modules/qcom/opensource/wlan/platform/cnss2"
+          mkdir artifact-cnss2
+          cp "$build_dir/cnss2.ko" artifact-cnss2/
+          cd artifact-cnss2
+          llvm-strip --strip-debug cnss2.ko
+          test "$(modinfo -F vermagic cnss2.ko | cut -d' ' -f1)" = "$EXPECTED_RELEASE"
+          export LC_ALL=C
+          modprobe --show-modversions ./cnss2.ko | awk '{print tolower($1),$2}' | sort > import-versions.txt
+          awk -F '\t' '$3 != "cnss2" {print $1,$2}' "$RUNNER_TEMP/cnss2.symvers" | sort | diff -u - import-versions.txt
+          awk -F '\t' '{print $1,$2,$4,$5}' "$build_dir/Module.symvers" | sort > export-versions.txt
+          awk -F '\t' '$3 == "cnss2" {print $1,$2,$4,$5}' "$RUNNER_TEMP/cnss2.symvers" | sort | diff -u - export-versions.txt
+          llvm-readelf -S cnss2.ko | grep -F ' .BTF '
+          cp "$OUT_DIR/.config" kernel.config
+          cp "$RUNNER_TEMP/compiler.txt" .
+          printf '%s\n' "$GITHUB_SHA" > module-source.txt
+          sha256sum cnss2.ko > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuxi-cnss2-${{ github.sha }}
+          path: artifact-cnss2/
+          if-no-files-found: error
