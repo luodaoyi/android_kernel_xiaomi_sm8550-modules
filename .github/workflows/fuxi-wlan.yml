@@ -74,7 +74,7 @@ jobs:
           llvm-objcopy -I binary -O elf64-littleaarch64 --rename-section .data=.BTF,alloc,readonly,contents "$RUNNER_TEMP/kernel.btf" "$OUT_DIR/vmlinux"
 
       - name: Build and verify kiwi_v2
-        if: github.ref_name != 'fuxi-he160-cold-load-ci'
+        if: github.ref_name != 'fuxi-he160-macro-ci'
         run: |
           export KERNEL_SRC="$GITHUB_WORKSPACE/sm8550"
           export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
@@ -98,7 +98,7 @@ jobs:
           sha256sum qca_cld3_kiwi_v2.ko > SHA256SUMS
 
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'fuxi-he160-cold-load-ci'
+        if: github.ref_name != 'fuxi-he160-macro-ci'
         with:
           name: fuxi-wlan-${{ github.sha }}
           path: artifact/

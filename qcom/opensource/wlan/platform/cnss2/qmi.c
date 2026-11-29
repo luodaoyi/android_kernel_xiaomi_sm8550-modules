@@ -703,14 +703,10 @@ static char *cnss_bdf_type_to_str(enum cnss_bdf_type bdf_type)
 static bool cnss_use_fuxi_m3_bdf(void)
 {
 	struct device_node *node;
-	const char *model, *bootargs;
+	const char *bootargs;
 	bool match;
 
-	node = of_find_node_by_path("/");
-	match = !of_property_read_string(node, "model", &model) &&
-		!strcmp(model, "Qualcomm Technologies, Inc. 8550 fuxi");
-	of_node_put(node);
-	if (!match)
+	if (!IS_ENABLED(CONFIG_TARGET_PRODUCT_FUXI))
 		return false;
 
 	/* This hardware ID uses the China M3 board data in the stock driver. */
