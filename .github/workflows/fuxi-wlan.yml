@@ -107,13 +107,19 @@ jobs:
           export OUT_DIR="$GITHUB_WORKSPACE/out/kernel"
           platform="$GITHUB_WORKSPACE/sm8550-modules/qcom/opensource/wlan/platform"
           abi="$GITHUB_WORKSPACE/sm8550-modules/.github/fuxi-abi"
+          cnss_flags=(
+            -DCONFIG_CNSS_OUT_OF_TREE -DCONFIG_CNSS2_QMI
+            -DCONFIG_CNSS_HW_SECURE_DISABLE -DCONFIG_CNSS_PLAT_IPC_QMI_SVC
+            -DCONFIG_WCNSS_MEM_PRE_ALLOC -DCONFIG_MHI_BUF_LEN=0x8000
+            -DCONFIG_PCIE_SWITCH_SUPPORT -DCONFIG_PCIE_SWITCH_RETRAIN_LINK_SUPPORT
+          )
           xz -dc "$abi/Module.cnss2.symvers.xz" > "$RUNNER_TEMP/cnss2.symvers"
           awk -F '\t' '$3 == "vmlinux"' "$RUNNER_TEMP/cnss2.symvers" > "$OUT_DIR/Module.symvers"
           awk -F '\t' '$3 != "vmlinux" && $3 != "cnss2"' "$RUNNER_TEMP/cnss2.symvers" > "$RUNNER_TEMP/cnss2-providers.symvers"
           make -C sm8550 O="$OUT_DIR" M="../sm8550-modules/qcom/opensource/wlan/platform/cnss2" -j"$(nproc)" \
             WLAN_PLATFORM_ROOT="$platform" CONFIG_CNSS2=m CONFIG_CNSS_OUT_OF_TREE=y \
             CONFIG_CNSS2_QMI=y CONFIG_CNSS_HW_SECURE_DISABLE=y \
-            KCFLAGS="-DCONFIG_CNSS_OUT_OF_TREE -DCONFIG_CNSS2_QMI -DCONFIG_CNSS_HW_SECURE_DISABLE -DCONFIG_CNSS_PLAT_IPC_QMI_SVC -DCONFIG_WCNSS_MEM_PRE_ALLOC -DCONFIG_MHI_BUF_LEN=0x8000" \
+            KCFLAGS="${cnss_flags[*]}" \
             KBUILD_EXTRA_SYMBOLS="$RUNNER_TEMP/cnss2-providers.symvers" modules
           build_dir="$GITHUB_WORKSPACE/out/sm8550-modules/qcom/opensource/wlan/platform/cnss2"
           mkdir artifact-cnss2
