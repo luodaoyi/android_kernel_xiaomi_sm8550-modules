@@ -412,8 +412,8 @@ const int dp_stats_mapping_table[][STATS_TYPE_MAX] = {
 	{HTT_DBG_EXT_STATS_SFM_INFO, TXRX_HOST_STATS_INVALID},
 	{HTT_DBG_EXT_STATS_PDEV_TX_MU, TXRX_HOST_STATS_INVALID},
 	{HTT_DBG_EXT_STATS_ACTIVE_PEERS_LIST, TXRX_HOST_STATS_INVALID},
-	/* Last ENUM for HTT FW STATS */
-	{DP_HTT_DBG_EXT_STATS_MAX, TXRX_HOST_STATS_INVALID},
+	/* Diagnostic selector for the firmware's PHY snapshot. */
+	{HTT_DBG_EXT_STATS_PHY, TXRX_HOST_STATS_INVALID},
 	{TXRX_FW_STATS_INVALID, TXRX_CLEAR_STATS},
 	{TXRX_FW_STATS_INVALID, TXRX_RX_RATE_STATS},
 	{TXRX_FW_STATS_INVALID, TXRX_TX_RATE_STATS},
@@ -12255,7 +12255,7 @@ QDF_STATUS dp_sysfs_fill_stats(ol_txrx_soc_handle soc_hdl,
 	uint32_t fw_stats = 0;
 	uint32_t host_stats = 0;
 	enum cdp_stats stats;
-	struct cdp_txrx_stats_req req;
+	struct cdp_txrx_stats_req req = {0};
 	uint32_t num_stats;
 	struct dp_soc *soc = NULL;
 
