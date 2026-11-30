@@ -8,6 +8,21 @@
 
 #define GENERIC_BDF "kiwi/bdwlan.elf"
 #define M3_BDF "kiwi/bd_m3.elf"
+#define HWID_PARAMS "/sys/module/hwid/parameters/"
+
+static bool read_hwid(const char *path, char *value, size_t size) {
+    FILE *parameter = fopen(path, "re");
+    if (parameter == NULL) {
+        perror(path);
+        return false;
+    }
+    const bool read_ok = fgets(value, size, parameter) != NULL;
+    if (!read_ok) {
+        fprintf(stderr, "Could not read %s\n", path);
+    }
+    fclose(parameter);
+    return read_ok;
+}
 
 static int print_firmware(const char *firmware) {
     const size_t length = strlen(firmware);
@@ -28,33 +43,14 @@ int main(void) {
         return print_firmware(firmware);
     }
 
-    FILE *cmdline = fopen("/proc/cmdline", "re");
-    if (cmdline == NULL) {
-        perror("/proc/cmdline");
-        return EXIT_FAILURE;
-    }
-    char *line = NULL;
-    size_t size = 0;
-    const bool read_ok = getline(&line, &size, cmdline) >= 0;
-    if (!read_ok) {
-        perror("/proc/cmdline");
-    }
-    fclose(cmdline);
-    if (!read_ok) {
-        free(line);
+    char project[16];
+    char hwid[16];
+    if (!read_hwid(HWID_PARAMS "project", project, sizeof(project)) ||
+        !read_hwid(HWID_PARAMS "hwid_value", hwid, sizeof(hwid))) {
         return EXIT_FAILURE;
     }
 
-    bool project_match = false;
-    bool hwid_match = false;
-    char *next;
-    // This bootloader hardware ID uses the M3 board data in the stock driver.
-    for (char *arg = strtok_r(line, " \t\n", &next); arg != NULL;
-         arg = strtok_r(NULL, " \t\n", &next)) {
-        project_match |= strcmp(arg, "hwid.project=2") == 0;
-        hwid_match |= strcmp(arg, "hwid.hwid_value=589824") == 0;
-    }
-    free(line);
-
-    return print_firmware(project_match && hwid_match ? M3_BDF : firmware);
+    // Match the same hardware ID used by the stock M3 board.
+    const bool m3 = strcmp(project, "2\n") == 0 && strcmp(hwid, "589824\n") == 0;
+    return print_firmware(m3 ? M3_BDF : firmware);
 }

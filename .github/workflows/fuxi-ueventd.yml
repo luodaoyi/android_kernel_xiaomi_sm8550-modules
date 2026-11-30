@@ -20,7 +20,7 @@ jobs:
         shell: bash
         env:
           NDK_VERSION: 29.0.14206865
-          DEVICE_TREE: 772965a32f97a8fc2d6d8cfeeacd9bee227f1a63
+          DEVICE_TREE: a196a5f9044c51bfa7d3491fe684b7bd079865c6
           COMMON_TREE: 1c2bc0cfc36d938dcf6375b4aa384814e4c0cc2f
           COMMON_COMMIT: f9a8fe87c9334c6ca2df588aa3f1e7f25f71d8d1
         run: |
@@ -31,7 +31,7 @@ jobs:
           fi
           toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           src=ci/fuxi-ueventd/fuxi_wifi_bdf.c
-          echo "497de61c7ad822942ccf4df6de8aefe1011e5e17f84af63ff20d3584aa61a7aa  $src" | sha256sum -c
+          echo "37b7413f395ffc3553c5368a271b5cf5e3bc82ebaf6bd403ca6fecbb7c792581  $src" | sha256sum -c
           mkdir artifact
           curl --fail --silent --show-error --location \
             "https://raw.githubusercontent.com/LineageOS/android_device_xiaomi_sm8550-common/$COMMON_COMMIT/init/ueventd-odm.rc" \
